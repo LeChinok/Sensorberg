@@ -1,0 +1,48 @@
+---
+- name: Validate role assumptions
+  ansible.builtin.assert:
+    that:
+      - mosquitto_users | length == 1
+    fail_msg: "This role currently supports exactly one local MQTT username/password for exporter access."
+
+- name: Create Mosquitto Password File (idempotent bootstrap)
+  ansible.builtin.command: >
+    mosquitto_passwd -c -b /etc/mosquitto/passwd
+    {{ mosquitto_users[0].username }} {{ mosquitto_users[0].password }}
+  args:
+    creates: /etc/mosquitto/passwd
+  no_log: true
+
+- name: Set Password File Permissions
+  ansible.builtin.file:
+    path: /etc/mosquitto/passwd
+    owner: mosquitto
+    group: mosquitto
+    mode: '0640'
+
+
+- name: Create Mosquitto Directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: mosquitto
+    group: mosquitto
+    mode: '0755'
+  loop:
+    - /var/lib/mosquitto
+    - /var/log/mosquitto
+
+- name: Deploy Mosquitto Configuration
+  ansible.builtin.template:
+    src: mosquitto.conf.j2
+    dest: /etc/mosquitto/mosquitto.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart Mosquitto
+
+- name: Enable and Start Mosquitto Service
+  ansible.builtin.systemd:
+    name: "{{ mosquitto_service_name }}"
+    enabled: yes
+    state: started

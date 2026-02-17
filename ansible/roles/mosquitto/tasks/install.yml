@@ -1,0 +1,15 @@
+---
+- name: Install EPEL Release
+  ansible.builtin.command: dnf -y install epel-release
+  register: epel_install
+  changed_when: "'Nothing to do.' not in epel_install.stdout"
+
+- name: Install Mosquitto and clients
+  ansible.builtin.command: >
+    dnf -y install
+    mosquitto
+    openssl
+    python39
+    python39-pip
+  register: mosquitto_pkg_install
+  changed_when: "'Nothing to do.' not in mosquitto_pkg_install.stdout"

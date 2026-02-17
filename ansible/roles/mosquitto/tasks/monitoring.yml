@@ -1,0 +1,53 @@
+---
+- name: Install MQTT exporter dependencies
+  ansible.builtin.pip:
+    name:
+      - paho-mqtt
+      - prometheus-client
+    state: present
+    executable: pip3.9
+
+- name: Deploy MQTT metrics exporter script
+  ansible.builtin.template:
+    src: mqtt-exporter.py.j2
+    dest: /usr/local/bin/mqtt-exporter.py
+    owner: root
+    group: root
+    mode: '0755'
+  notify: Restart mqtt-exporter
+
+- name: Create systemd service for mqtt-exporter
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/mqtt-exporter.service
+    content: |
+      [Unit]
+      Description=MQTT Exporter for Prometheus
+      After=network.target mosquitto.service
+      Requires=mosquitto.service
+
+      [Service]
+      Type=simple
+      User=mosquitto
+      Group=mosquitto
+      Environment="MQTT_HOST=127.0.0.1"
+      Environment="MQTT_PORT=1883"
+      Environment="MQTT_USERNAME={{ mosquitto_users[0].username }}"
+      Environment="MQTT_PASSWORD={{ mosquitto_users[0].password }}"
+      Environment="METRICS_PORT={{ mosquitto_metrics_port }}"
+      ExecStart=/usr/bin/env python3.9 /usr/local/bin/mqtt-exporter.py
+      Restart=on-failure
+
+
+      [Install]
+      WantedBy=multi-user.target
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart mqtt-exporter
+
+- name: Start mqtt-exporter service
+  ansible.builtin.systemd:
+    name: mqtt-exporter
+    enabled: yes
+    state: started
+    daemon_reload: yes

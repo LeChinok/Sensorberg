@@ -1,0 +1,59 @@
+---
+- name: Create Certificates Directory
+  file:
+    path: "{{ mosquitto_certs_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Generate CA Key
+  command: openssl genrsa -out {{ mosquitto_certs_dir }}/ca.key 4096
+  args:
+    creates: "{{ mosquitto_certs_dir }}/ca.key"
+
+- name: Generate CA Certificate
+  command: openssl req -x509 -new -nodes -key {{ mosquitto_certs_dir }}/ca.key -sha256 -days 1024 -out {{ mosquitto_certs_dir }}/ca.crt -subj "/CN=MosquittoCA"
+  args:
+    creates: "{{ mosquitto_certs_dir }}/ca.crt"
+
+- name: Generate Server Key
+  command: openssl genrsa -out {{ mosquitto_certs_dir }}/server.key 4096
+  args:
+    creates: "{{ mosquitto_certs_dir }}/server.key"
+
+- name: Generate Server CSR
+  command: openssl req -new -key {{ mosquitto_certs_dir }}/server.key -out {{ mosquitto_certs_dir }}/server.csr -subj "/CN={{ mosquitto_server_cn }}"
+  args:
+    creates: "{{ mosquitto_certs_dir }}/server.csr"
+
+- name: Generate Server Certificate
+  command: openssl x509 -req -in {{ mosquitto_certs_dir }}/server.csr -CA {{ mosquitto_certs_dir }}/ca.crt -CAkey {{ mosquitto_certs_dir }}/ca.key -CAcreateserial -out {{ mosquitto_certs_dir }}/server.crt -days 500 -sha256
+  args:
+    creates: "{{ mosquitto_certs_dir }}/server.crt"
+
+- name: Generate Client Key
+  command: openssl genrsa -out {{ mosquitto_certs_dir }}/client.key 4096
+  args:
+    creates: "{{ mosquitto_certs_dir }}/client.key"
+
+- name: Generate Client CSR
+  command: openssl req -new -key {{ mosquitto_certs_dir }}/client.key -out {{ mosquitto_certs_dir }}/client.csr -subj "/CN={{ mosquitto_client_cn }}"
+  args:
+    creates: "{{ mosquitto_certs_dir }}/client.csr"
+
+- name: Generate Client Certificate
+  command: openssl x509 -req -in {{ mosquitto_certs_dir }}/client.csr -CA {{ mosquitto_certs_dir }}/ca.crt -CAkey {{ mosquitto_certs_dir }}/ca.key -CAcreateserial -out {{ mosquitto_certs_dir }}/client.crt -days 500 -sha256
+  args:
+    creates: "{{ mosquitto_certs_dir }}/client.crt"
+
+- name: Set permissions on keys
+  file:
+    path: "{{ item }}"
+    owner: root
+    group: mosquitto
+    mode: '0640'
+  loop:
+    - "{{ mosquitto_certs_dir }}/server.key"
+    - "{{ mosquitto_certs_dir }}/ca.key"
+    - "{{ mosquitto_certs_dir }}/client.key"

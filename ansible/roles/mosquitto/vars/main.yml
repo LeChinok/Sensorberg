@@ -1,0 +1,13 @@
+---
+mosquitto_service_name: "mosquitto"
+mosquitto_config_dir: "/etc/mosquitto"
+mosquitto_certs_dir: "{{ mosquitto_config_dir }}/certs"
+mosquitto_package_state: "latest"
+mosquitto_server_cn: "localhost"
+mosquitto_client_cn: "sensorberg-client"
+mosquitto_users:
+  - username: "sensorberg"
+    password: "welcometosensorberg123"
+mosquitto_tls_port: 8883
+mosquitto_allow_anonymous: false
+mosquitto_metrics_port: 9234

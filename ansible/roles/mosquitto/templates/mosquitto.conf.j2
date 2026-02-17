@@ -1,0 +1,23 @@
+persistence true
+persistence_location /var/lib/mosquitto/
+
+pid_file /var/run/mosquitto/mosquitto.pid
+
+log_dest file /var/log/mosquitto/mosquitto.log
+log_dest stdout
+
+per_listener_settings true
+
+listener 1883 127.0.0.1
+allow_anonymous false
+password_file /etc/mosquitto/passwd
+
+listener {{ mosquitto_tls_port }}
+cafile {{ mosquitto_certs_dir }}/ca.crt
+certfile {{ mosquitto_certs_dir }}/server.crt
+keyfile {{ mosquitto_certs_dir }}/server.key
+require_certificate true
+use_identity_as_username true
+allow_anonymous false
+
+connection_messages true

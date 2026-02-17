@@ -1,0 +1,6 @@
+---
+- name: Deploy Mosquitto Broker
+  hosts: all
+  become: true
+  roles:
+    - mosquitto

@@ -1,0 +1,10 @@
+---
+- name: Restart Mosquitto
+  ansible.builtin.service:
+    name: mosquitto
+    state: restarted
+
+- name: Restart mqtt-exporter
+  ansible.builtin.service:
+    name: mqtt-exporter
+    state: restarted

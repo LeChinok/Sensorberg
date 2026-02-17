@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+import os
+
+import paho.mqtt.client as mqtt
+from prometheus_client import Counter, Gauge, start_http_server
+
+MQTT_HOST = os.getenv("MQTT_HOST", "127.0.0.1")
+MQTT_PORT = int(os.getenv("MQTT_PORT", "1883"))
+MQTT_USERNAME = os.getenv("MQTT_USERNAME", "")
+MQTT_PASSWORD = os.getenv("MQTT_PASSWORD", "")
+METRICS_PORT = int(os.getenv("METRICS_PORT", "{{ mosquitto_metrics_port }}"))
+
+TOPIC_MESSAGES_RECEIVED = "$SYS/broker/messages/received"
+TOPIC_MESSAGES_SENT = "$SYS/broker/messages/sent"
+TOPIC_CLIENTS_CONNECTED = "$SYS/broker/clients/connected"
+
+mqtt_messages_received_total = Gauge(
+    "mqtt_messages_received_total",
+    "Messages received by Mosquitto ($SYS value).",
+)
+mqtt_messages_sent_total = Gauge(
+    "mqtt_messages_sent_total",
+    "Messages sent by Mosquitto ($SYS value).",
+)
+mqtt_clients_connected = Gauge(
+    "mqtt_clients_connected",
+    "Connected MQTT clients reported by Mosquitto.",
+)
+mqtt_exporter_connected = Gauge(
+    "mqtt_exporter_connected",
+    "Exporter connection status to broker (1=connected).",
+)
+mqtt_exporter_reconnects_total = Counter(
+    "mqtt_exporter_reconnects_total",
+    "Exporter reconnect attempts after disconnect.",
+)
+
+
+def _parse_payload(payload: bytes) -> float:
+    return float(payload.decode("utf-8").strip())
+
+
+def on_connect(client, userdata, flags, reason_code, properties=None):
+    rc = getattr(reason_code, "value", reason_code)
+    if rc == 0:
+        mqtt_exporter_connected.set(1)
+        client.subscribe(TOPIC_MESSAGES_RECEIVED)
+        client.subscribe(TOPIC_MESSAGES_SENT)
+        client.subscribe(TOPIC_CLIENTS_CONNECTED)
+    else:
+        mqtt_exporter_connected.set(0)
+
+
+def on_disconnect(client, userdata, disconnect_flags_or_rc, reason_code=None, properties=None):
+    rc = disconnect_flags_or_rc if reason_code is None else getattr(reason_code, "value", reason_code)
+    mqtt_exporter_connected.set(0)
+    if rc != 0:
+        mqtt_exporter_reconnects_total.inc()
+
+
+def on_message(client, userdata, msg):
+    try:
+        value = _parse_payload(msg.payload)
+    except Exception:
+        return
+
+    if msg.topic == TOPIC_MESSAGES_RECEIVED:
+        mqtt_messages_received_total.set(value)
+    elif msg.topic == TOPIC_MESSAGES_SENT:
+        mqtt_messages_sent_total.set(value)
+    elif msg.topic == TOPIC_CLIENTS_CONNECTED:
+        mqtt_clients_connected.set(value)
+
+
+def main():
+    mqtt_messages_received_total.set(0)
+    mqtt_messages_sent_total.set(0)
+    mqtt_clients_connected.set(0)
+    mqtt_exporter_connected.set(0)
+
+    start_http_server(METRICS_PORT)
+
+    if hasattr(mqtt, "CallbackAPIVersion"):
+        client = mqtt.Client(
+            callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
+            protocol=mqtt.MQTTv311,
+        )
+    else:
+        client = mqtt.Client(protocol=mqtt.MQTTv311)
+    client.on_connect = on_connect
+    client.on_disconnect = on_disconnect
+    client.on_message = on_message
+    client.reconnect_delay_set(min_delay=1, max_delay=30)
+
+    if MQTT_USERNAME:
+        client.username_pw_set(MQTT_USERNAME, MQTT_PASSWORD)
+
+    client.connect(MQTT_HOST, MQTT_PORT, keepalive=60)
+    client.loop_forever()
+
+
+if __name__ == "__main__":
+    main()

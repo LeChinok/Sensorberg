@@ -1,0 +1,25 @@
+services:
+  rocky-vm:
+    build: .
+    container_name: sensorberg_rocky_vm
+    privileged: true
+    cgroup: host
+    ports:
+      - "2222:22"
+      - "1883:1883"
+      - "8883:8883"
+      - "9234:9234"
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    tmpfs:
+      - /run
+    stop_signal: SIGRTMIN+3
+
+  ansible:
+    build:
+      context: .
+      dockerfile: Dockerfile.ansible
+    volumes:
+      - ../ansible:/work/ansible
+    depends_on:
+      - rocky-vm

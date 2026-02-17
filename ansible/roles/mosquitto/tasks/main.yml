@@ -1,0 +1,12 @@
+---
+- name: Install Mosquitto
+  import_tasks: install.yml
+
+- name: Configure Certificates
+  import_tasks: certs.yml
+
+- name: Configure Mosquitto
+  import_tasks: configure.yml
+
+- name: Setup Monitoring
+  import_tasks: monitoring.yml
